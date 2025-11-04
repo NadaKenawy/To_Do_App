@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:to_do_app/data/database.dart';
 
 class TaskDetailScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class TaskDetailScreen extends StatefulWidget {
 
 class _TaskDetailScreenState extends State<TaskDetailScreen> {
   final ToDoDataBase _db = ToDoDataBase();
+  final _myBox = Hive.box('tasks');
   late ToDoTask _currentTask;
   bool _isEditing = false;
   final _formKey = GlobalKey<FormState>();
@@ -37,13 +39,24 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     super.dispose();
   }
 
-  void _toggleCompletion() {
+  void _updateCurrentTask() {
+    _db.loadData();
+    final updatedTask = _db.toDoList.firstWhere(
+      (task) => task.id == _currentTask.id,
+      orElse: () => _currentTask,
+    );
     setState(() {
-      _db.toggleTaskCompletion(_currentTask.id);
-      _currentTask.isCompleted = !_currentTask.isCompleted;
-      _currentTask.completedAt =
-          _currentTask.isCompleted ? DateTime.now() : null;
+      _currentTask = updatedTask;
+      if (!_isEditing) {
+        _titleController.text = _currentTask.title;
+        _descriptionController.text = _currentTask.description;
+      }
     });
+  }
+
+  void _toggleCompletion() {
+    _db.toggleTaskCompletion(_currentTask.id);
+    _updateCurrentTask();
   }
 
   void _startEditing() {
@@ -55,6 +68,12 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   void _cancelEditing() {
     setState(() {
       _isEditing = false;
+      _db.loadData();
+      final updatedTask = _db.toDoList.firstWhere(
+        (task) => task.id == _currentTask.id,
+        orElse: () => _currentTask,
+      );
+      _currentTask = updatedTask;
       _titleController.text = _currentTask.title;
       _descriptionController.text = _currentTask.description;
     });
@@ -62,12 +81,13 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   void _saveChanges() {
     if (_formKey.currentState!.validate()) {
+      _currentTask.title = _titleController.text.trim();
+      _currentTask.description = _descriptionController.text.trim();
+      _db.updateTask(_currentTask);
       setState(() {
-        _currentTask.title = _titleController.text.trim();
-        _currentTask.description = _descriptionController.text.trim();
-        _db.updateTask(_currentTask);
         _isEditing = false;
       });
+      _updateCurrentTask();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Task updated successfully'),
@@ -92,7 +112,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             onPressed: () {
               _db.deleteTask(_currentTask.id);
               Navigator.pop(context);
-              Navigator.pop(context, true);
+              Navigator.pop(context);
             },
             child: const Text(
               'Delete',
@@ -106,26 +126,45 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Task Details'),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          if (!_isEditing) ...[
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: _startEditing,
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete),
-              onPressed: _deleteTask,
-            ),
-          ],
-        ],
-      ),
-      body: SingleChildScrollView(
+    return ValueListenableBuilder(
+      valueListenable: _myBox.listenable(),
+      builder: (context, box, widget) {
+        _db.loadData();
+        final updatedTask = _db.toDoList.firstWhere(
+          (task) => task.id == _currentTask.id,
+          orElse: () => _currentTask,
+        );
+        
+        if (updatedTask.title != _currentTask.title ||
+            updatedTask.description != _currentTask.description ||
+            updatedTask.isCompleted != _currentTask.isCompleted) {
+          _currentTask = updatedTask;
+          if (!_isEditing) {
+            _titleController.text = _currentTask.title;
+            _descriptionController.text = _currentTask.description;
+          }
+        }
+        
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            title: const Text('Task Details'),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            actions: [
+              if (!_isEditing) ...[
+                IconButton(
+                  icon: const Icon(Icons.edit),
+                  onPressed: _startEditing,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete),
+                  onPressed: _deleteTask,
+                ),
+              ],
+            ],
+          ),
+          body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Form(
@@ -299,8 +338,6 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 ),
 
                 const SizedBox(height: 32),
-
-                // Action buttons
                 if (_isEditing) ...[
                   Row(
                     children: [
@@ -363,7 +400,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             ),
           ),
         ),
-      ),
+          ),
+        );
+      },
     );
   }
 

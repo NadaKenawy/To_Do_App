@@ -14,7 +14,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _myBox = Hive.box('tasks');
-  ToDoDataBase db = ToDoDataBase();
+  final ToDoDataBase db = ToDoDataBase();
 
   @override
   void initState() {
@@ -27,101 +27,95 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _toggleTask(String taskId) {
-    setState(() {
-      db.toggleTaskCompletion(taskId);
-    });
+    db.toggleTaskCompletion(taskId);
   }
 
   void _deleteTask(String taskId) {
-    setState(() {
-      db.deleteTask(taskId);
-    });
+    db.deleteTask(taskId);
   }
 
   void _navigateToAddTask() async {
-    final result = await Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => const AddTaskScreen()),
     );
-    if (result == true) {
-      setState(() {
-        db.loadData();
-      });
-    }
   }
 
   void _navigateToTaskDetail(ToDoTask task) async {
-    final result = await Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => TaskDetailScreen(task: task),
       ),
     );
-    if (result == true) {
-      setState(() {
-        db.loadData();
-      });
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final completedCount = db.toDoList.where((task) => task.isCompleted).length;
-    final totalCount = db.toDoList.length;
+    return ValueListenableBuilder(
+      valueListenable: _myBox.listenable(),
+      builder: (context, box, widget) {
+        // إعادة تحميل البيانات عند أي تغيير في Hive
+        db.loadData();
+        
+        final completedCount = db.toDoList.where((task) => task.isCompleted).length;
+        final totalCount = db.toDoList.length;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text(
-          'To Do App',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 24,
-          ),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.purple.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              '$completedCount/$totalCount',
-              style: const TextStyle(
-                color: Colors.purple,
+        return Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            title: const Text(
+              'To Do App',
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
+                fontSize: 24,
               ),
             ),
-          ),
-        ],
-      ),
-      body: db.toDoList.isEmpty
-          ? _buildEmptyState()
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: db.toDoList.length,
-              itemBuilder: (context, index) {
-                final task = db.toDoList[index];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: TaskCard(
-                    task: task,
-                    onToggle: () => _toggleTask(task.id),
-                    onDelete: () => _deleteTask(task.id),
-                    onTap: () => _navigateToTaskDetail(task),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            actions: [
+              Container(
+                margin: const EdgeInsets.only(right: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$completedCount/$totalCount',
+                  style: const TextStyle(
+                    color: Colors.purple,
+                    fontWeight: FontWeight.w600,
                   ),
-                );
-              },
-            ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _navigateToAddTask,
-        backgroundColor: Colors.purple,
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
+                ),
+              ),
+            ],
+          ),
+          body: db.toDoList.isEmpty
+              ? _buildEmptyState()
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: db.toDoList.length,
+                  itemBuilder: (context, index) {
+                    final task = db.toDoList[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: TaskCard(
+                        task: task,
+                        onToggle: () => _toggleTask(task.id),
+                        onDelete: () => _deleteTask(task.id),
+                        onTap: () => _navigateToTaskDetail(task),
+                      ),
+                    );
+                  },
+                ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: _navigateToAddTask,
+            backgroundColor: Colors.purple,
+            child: const Icon(Icons.add, color: Colors.white),
+          ),
+        );
+      },
     );
   }
 
